@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trading Dashboard</title>
+    <style>
+        body, html {
+            margin: 0; padding: 0; height: 100%; width: 100%;
+            font-family: 'Segoe UI', Tahoma, sans-serif;
+            background-color: #D3D3D3; color: #000; overflow: hidden;
+        }
+        .dashboard-container {
+            display: grid; 
+            grid-template-columns: 1fr 1fr; 
+            grid-template-rows: 1fr 1fr;
+            height: 100vh; width: 100vw; gap: 2px; background-color: #888;
+        }
+        .pane { background-color: #D3D3D3; position: relative; overflow: hidden; display: flex; flex-direction: column; }
+        
+        /* Universal Label Style */
+        .label {
+            position: absolute; top: 10px; left: 10px; font-size: 1rem;
+            font-weight: bold; color: #444; text-transform: uppercase;
+            z-index: 20; background: rgba(255, 255, 255, 0.8); padding: 3px 8px; border-radius: 3px;
+            border: 1px solid #aaa;
+            pointer-events: none; /* Allows clicking through the label to the text area */
+        }
+
+        /* Split Pane for Top Right */
+        .split-pane {
+            display: flex;
+            height: 100%;
+            width: 100%;
+        }
+        .split-left { 
+            flex: 1; 
+            position: relative;
+            border-right: 1px solid #888; 
+            display: flex; 
+            justify-content: center; 
+            align-items: center; 
+        }
+        .split-right { 
+            flex: 1; 
+            position: relative;
+            display: flex; 
+            flex-direction: column; 
+        }
+
+        /* Clock */
+        #clock { font-size: 6rem; font-weight: 300; font-family: 'Calibri', sans-serif; }
+
+        /* Widget Containers */
+        .tradingview-widget-container {
+            margin-top: 35px;
+            height: calc(100% - 35px);
+            width: 100%;
+        }
+
+        /* News Feed Styling */
+        #news-container {
+            margin-top: 40px;
+            padding: 10px 15px;
+            overflow-y: auto;
+            height: calc(100% - 40px);
+        }
+        .news-item {
+            margin-bottom: 12px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid #bbb;
+        }
+        .news-category {
+            font-size: 0.65rem;
+            font-weight: bold;
+            color: #d32f2f;
+            text-transform: uppercase;
+            display: block;
+        }
+        .news-headline {
+            font-size: 1.5rem;
+            font-weight: 600;
+            text-decoration: none;
+            color: #000;
+            display: block;
+            margin: 2px 0;
+        }
+        .news-headline:hover { text-decoration: underline; }
+        .news-meta { font-size: 0.7rem; color: #555; }
+
+        textarea {
+            margin-top: 45px; /* Pushed down more to clear the label */
+            height: calc(100% - 45px);
+            border: none;
+            background: transparent;
+            padding: 15px;
+            font-size: 1.1rem;
+            resize: none;
+            outline: none;
+            width: 100%;
+            box-sizing: border-box;
+            color: #222;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="dashboard-container">
+        <div class="pane">
+            <div class="label">Economic Calendar</div>
+            <div class="tradingview-widget-container">
+                <div class="tradingview-widget-container__widget"></div>
+                <script type="text/javascript" src="https://s3.tradingview.com/external-embedding/embed-widget-events.js" async>
+                {
+                  "colorTheme": "light",
+                  "isTransparent": true,
+                  "locale": "en",
+                  "countryFilter": "ar,au,br,ca,cn,fr,de,in,id,it,jp,kr,mx,ru,sa,za,tr,gb,us,eu",
+                  "importanceFilter": "0,1",
+                  "width": "100%",
+                  "height": "100%"
+                }
+                </script>
+            </div>
+        </div>
+
+        <div class="pane">
+            <div class="split-pane">
+                <div class="split-left">
+                    <div class="label">Time</div>
+                    <div id="clock">00:00:00</div>
+                </div>
+                <div class="split-right">
+                    <div class="label">Notes</div>
+                    <textarea id="trading-notes" placeholder="Write strategies or reminders here..."></textarea>
+                </div>
+            </div>
+        </div>
+
+        <div class="pane">
+            <div class="label">EUR/USD Live</div>
+            <div class="tradingview-widget-container">
+                <div class="tradingview-widget-container__widget"></div>
+                <script type="text/javascript" src="https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js" async>
+                {
+                  "autosize": true,
+                  "symbol": "FX:EURUSD",
+                  "interval": "5",
+                  "timezone": "Etc/UTC",
+                  "theme": "light",
+                  "style": "1",
+                  "locale": "en",
+                  "allow_symbol_change": true,
+                  "calendar": false,
+                  "hide_side_toolbar": true,
+                  "hide_top_toolbar": false,
+                  "hide_legend": false,
+                  "hide_volume": true,
+                  "save_image": true,
+                  "backgroundColor": "rgba(255, 255, 255, 0)",
+                  "gridColor": "rgba(46, 46, 46, 0.06)",
+                  "width": "100%",
+                  "height": "100%"
+                }
+                </script>
+            </div>
+        </div>
+
+        <div class="pane">
+            <div class="label" id="news-label">Market News | Updated: --:--:--</div>
+            <div id="news-container">
+                <div style="text-align:center; padding-top:20px;">Fetching latest news...</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- 1. DIGITAL CLOCK ---
+        function updateClock() {
+            const now = new Date();
+            document.getElementById('clock').textContent = 
+                String(now.getHours()).padStart(2, '0') + ":" + 
+                String(now.getMinutes()).padStart(2, '0') + ":" + 
+                String(now.getSeconds()).padStart(2, '0');
+        }
+        setInterval(updateClock, 1000);
+        updateClock();
+
+        // --- 2. AUTO-SAVE NOTES TO BROWSER ---
+        const notesArea = document.getElementById('trading-notes');
+        // Load saved notes on startup
+        notesArea.value = localStorage.getItem('trading_dashboard_notes') || "";
+        // Save notes on every keystroke
+        notesArea.addEventListener('input', () => {
+            localStorage.setItem('trading_dashboard_notes', notesArea.value);
+        });
+
+        // --- 3. MARKET NEWS LOGIC ---
+        const API_KEY = "d6ntj71r01qse5qn292gd6ntj71r01qse5qn2930";
+
+        async function fetchMarketNews() {
+            const url = `https://finnhub.io/api/v1/news?category=general&token=${API_KEY}`;
+            try {
+                const response = await fetch(url);
+                const data = await response.json();
+                
+                const container = document.getElementById('news-container');
+                const label = document.getElementById('news-label');
+                
+                if (data && Array.isArray(data)) {
+                    container.innerHTML = "";
+                    data.slice(0, 15).forEach(item => {
+                        const date = new Date(item.datetime * 1000).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+                        const newsHtml = `
+                            <div class="news-item">
+                                <span class="news-category">${item.category}</span>
+                                <a href="${item.url}" target="_blank" class="news-headline">${item.headline}</a>
+                                <span class="news-meta">${date} | Source: ${item.source}</span>
+                            </div>
+                        `;
+                        container.innerHTML += newsHtml;
+                    });
+
+                    const now = new Date();
+                    const timestamp = String(now.getHours()).padStart(2, '0') + ":" + 
+                                      String(now.getMinutes()).padStart(2, '0') + ":" + 
+                                      String(now.getSeconds()).padStart(2, '0');
+                    label.textContent = `Market News | Updated: ${timestamp}`;
+                }
+            } catch (error) {
+                console.error("News Fetch Error:", error);
+                document.getElementById('news-container').innerHTML = "<div style='padding:20px;'>Error loading news.</div>";
+            }
+        }
+
+        fetchMarketNews();
+        setInterval(fetchMarketNews, 300000); // 5-minute refresh
+    </script>
+</body>
+</html>
